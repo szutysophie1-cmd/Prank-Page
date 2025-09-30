@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>System Message</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#0f1724;
+      --accent:#ffd166;
+      --muted:#9aa7b8;
+      --btn:#06b6d4;
+    }
+    html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:#fff;background:var(--bg);}
+    /* page content (hidden behind modal) */
+    .page {
+      display:flex;align-items:center;justify-content:center;height:100%;
+    }
+    .demo {
+      text-align:center;opacity:0.25;
+      max-width:720px;padding:30px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);
+    }
+
+    /* fake window modal */
+    .overlay {
+      position:fixed;inset:0;background:rgba(2,6,23,0.6);backdrop-filter: blur(2px);
+      display:flex;align-items:center;justify-content:center;z-index:9999;
+    }
+    .window {
+      width:720px;max-width:94%;border-radius:10px;background:linear-gradient(180deg,var(--panel),#071022);
+      box-shadow:0 20px 50px rgba(2,6,23,0.7);overflow:hidden;position:relative;
+      transform-origin:center;
+    }
+    .titlebar {
+      display:flex;align-items:center;gap:12px;padding:12px 16px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);
+    }
+    .dots{display:flex;gap:6px}
+    .dot{width:12px;height:12px;border-radius:50%}
+    .dot.r{background:#ff5f57}.dot.y{background:#ffbd2e}.dot.g{background:#28c840}
+    .title{flex:1;color:var(--muted);font-weight:600}
+    .content{padding:28px;text-align:center}
+    h1{margin:0 0 8px;font-size:28px;color:var(--accent)}
+    p{margin:0 0 18px;color:#cbd5e1}
+    .bigbtn{display:inline-block;padding:10px 18px;background:var(--btn);color:#04263b;border-radius:10px;font-weight:700;border:none;cursor:pointer}
+    .small{font-size:13px;color:var(--muted);margin-top:12px}
+    /* overlay that traps clicks behind the modal */
+    .trap{position:fixed;inset:0;z-index:999;pointer-events:auto}
+    /* confetti */
+    .confetti{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:10000;overflow:hidden}
+    .piece{position:absolute;width:10px;height:14px;opacity:0.95;transform-origin:center}
+    /* mobile tweak */
+    @media (max-width:480px){ h1{font-size:20px} .content{padding:18px} }
+  </style>
+</head>
+<body>
+
+<div class="page">
+  <div class="demo">
+    <h2>Demo page behind the prank</h2>
+    <p>This content is just to make the page look real before the prank appears.</p>
+  </div>
+</div>
+
+<!-- confetti layer -->
+<div class="confetti" id="confetti"></div>
+
+<!-- fake modal window -->
+<div class="overlay" id="overlay" aria-modal="true" role="dialog" aria-label="System Message">
+  <div class="window" role="document" id="fakeWindow" tabindex="-1">
+    <div class="titlebar">
+      <div class="dots" aria-hidden="true">
+        <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+      </div>
+      <div class="title">Untitled - System Alert</div>
+      <!-- intentionally no close button -->
+    </div>
+
+    <div class="content">
+      <h1>⚠️ System Notice</h1>
+      <p>This window cannot be closed using the usual controls.<br>Press the button below to continue.</p>
+      <button class="bigbtn" id="continueBtn">Continue</button>
+      <div class="small">Tip: This is only a prank page — nothing will be installed on your computer.</div>
+    </div>
+  </div>
+  <!-- transparent trap to catch clicks outside window -->
+  <div class="trap" id="trap" aria-hidden="true"></div>
+</div>
+
+<script>
+  // --- Confetti generator (lightweight) ---
+  const confettiArea = document.getElementById('confetti');
+  const colors = ['#ff6363','#ffd166','#8bd37a','#06b6d4','#a78bfa','#ff8ab1'];
+  function makePiece(x){
+    const el = document.createElement('div');
+    el.className = 'piece';
+    const c = colors[Math.floor(Math.random()*colors.length)];
+    el.style.background = c;
+    const size = 6 + Math.random()*18;
+    el.style.width = size+'px'; el.style.height = Math.round(size*1.3)+'px';
+    el.style.left = (x ?? (Math.random()*100)) + '%';
+    el.style.top = '-10%';
+    el.style.transform = 'rotate(' + (Math.random()*360) + 'deg)';
+    confettiArea.appendChild(el);
+    const duration = 2600 + Math.random()*2600;
+    const horiz = (Math.random()*260 - 130);
+    el.animate([
+      { transform: 'translate3d(0,0,0) rotate(0deg)', opacity:1 },
+      { transform: 'translate3d(' + horiz + 'px, 110vh, 0) rotate(720deg)', opacity:0.9 }
+    ], { duration: duration, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    setTimeout(()=>el.remove(), duration+100);
+  }
+  // burst on load
+  for(let i=0;i<45;i++){ setTimeout(()=> makePiece(), i*45); }
+  setInterval(()=>{ for(let i=0;i<3;i++) makePiece(); }, 1100);
+
+  // --- Modal behavior: try to make it "hard to close" but harmless ---
+  const overlay = document.getElementById('overlay');
+  const trap = document.getElementById('trap');
+  const fw = document.getElementById('fakeWindow');
+  const continueBtn = document.getElementById('continueBtn');
+
+  // keep focus trapped in the fake window (basic)
+  function trapFocus() {
+    fw.focus();
+    document.addEventListener('focus', function focusHandler(e){
+      if(!fw.contains(e.target)) {
+        e.stopPropagation();
+        fw.focus({preventScroll:true});
+      }
+    }, true);
+  }
+  trapFocus();
+
+  // block key combos that could close or navigate (Backspace, Alt+F4 isn't blockable reliably)
+  document.addEventListener('keydown', function(e){
+    // block Escape and Backspace navigation, Ctrl+W (close tab), and similar
+    if(e.key === 'Escape' || e.key === 'Backspace' || ((e.ctrlKey||e.metaKey) && (e.key === 'w' || e.key === 'W' || e.key === 'r' || e.key === 'R'))) {
+      e.preventDefault();
+      e.stopPropagation();
+      // give a cheeky shake
+      fw.animate([
+        { transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }
+      ], { duration: 360, iterations: 1 });
+    }
+  }, {passive:false});
+
+  // clicking outside the window triggers playful refusal
+  trap.addEventListener('click', function(){
+    // small bounce effect
+    fw.animate([
+      { transform: 'scale(1)' }, { transform: 'scale(1.02)' }, { transform: 'scale(1)' }
+    ], { duration: 220, easing:'ease-out' });
+    // small confetti burst at click position
+    const rect = fw.getBoundingClientRect();
+    const xPercent = ((event.clientX / window.innerWidth) * 100);
+    for(let i=0;i<6;i++){ setTimeout(()=> makePiece(xPercent), i*30); }
+  });
+
+  // Continue button opens the next (fun) step: reveal a playful choice
+  continueBtn.addEventListener('click', function(){
+    // replace content with reveal + "forgive" option
+    const c = fw.querySelector('.content');
+    c.innerHTML = `
+      <h1>😂 Pranked!</h1>
+      <p>Yep — nothing bad happened. Want to see the follow‑up?</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <button id="forgive" class="bigbtn">Forgive me</button>
+        <button id="rplay" class="bigbtn" style="background:#ff8ab1;color:#2b002b">Surprise Me</button>
+      </div>
+      <div class="small">You can close the tab any time to stop this (browser controls).</div>
+    `;
+    // small extra confetti
+    for(let i=0;i<18;i++){ setTimeout(()=> makePiece(), i*35); }
+
+    // forgive button simply removes modal
+    document.getElementById('forgive').addEventListener('click', () => {
+      overlay.remove();
+      // show a short "you forgave" toast (optional)
+      const t = document.createElement('div');
+      t.textContent = 'All good 🙌';
+      Object.assign(t.style, {position:'fixed',right:'18px',bottom:'18px',padding:'10px 14px',background:'#0b7',color:'#002',borderRadius:'10px',zIndex:9999});
+      document.body.appendChild(t);
+      setTimeout(()=>t.remove(),2200);
+    });
+
+    // "Surprise Me" redirects to a safe follow-up (Rickroll)
+    document.getElementById('rplay').addEventListener('click', () => {
+      window.location.href = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    });
+  });
+
+  // Accessibility: ensure overlay traps pointer events so background can't be interacted with
+  overlay.addEventListener('click', (e)=> {
+    if(e.target === overlay) {
+      // play cute refusal
+      fw.animate([{transform:'translateY(0)'},{transform:'translateY(-6px)'},{transform:'translateY(0)'}],{duration:240});
+    }
+  });
+</script>
+
+</body>
+</html>
